@@ -1,15 +1,52 @@
 import 'package:flutter/material.dart';
 
+import 'voice/call.dart';
+import 'voice/device.dart';
+import 'voice/stub.dart' if (dart.library.io) 'voice/mobile.dart';
+import 'voice/panel.dart';
+
 void main() => runApp(const NexApp());
 
 class NexApp extends StatefulWidget {
-  const NexApp({super.key});
+  const NexApp({super.key, this.device});
+  final VoiceDevice? device;
 
   @override
   State<NexApp> createState() => _NexAppState();
 }
 
-class _NexAppState extends State<NexApp> {
+class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
+  Call? call;
+
+  @override
+  void initState() {
+    super.initState();
+    final device = widget.device ?? createDevice();
+    if (device == null) return;
+    WidgetsBinding.instance.addObserver(this);
+    call = Call(device)..addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) call!.check();
+    });
+  }
+
+  void _refresh() => setState(() {});
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) call!.pause();
+    if (state == AppLifecycleState.resumed && call!.phase == Phase.paused) {
+      call!.check();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    call?.dispose();
+    super.dispose();
+  }
+
   ThemeMode _mode = ThemeMode.system;
 
   ThemeData _theme(Brightness brightness) => ThemeData(
@@ -33,6 +70,15 @@ class _NexAppState extends State<NexApp> {
         return Scaffold(
           appBar: AppBar(
             actions: [
+              if (call case final active?
+                  when !active.calibrating &&
+                      active.phase != Phase.checking &&
+                      active.phase != Phase.paused)
+                IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () => showSettings(context, active),
+                  icon: const Icon(Icons.settings_outlined),
+                ),
               IconButton(
                 tooltip: dark ? 'Use light mode' : 'Use dark mode',
                 icon: Icon(
@@ -78,6 +124,7 @@ class _NexAppState extends State<NexApp> {
                         letterSpacing: -2,
                       ),
                     ),
+                    if (call case final active?) CallPanel(call: active),
                   ],
                 ),
               ),
