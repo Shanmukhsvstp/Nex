@@ -1,0 +1,61 @@
+name: Nex iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/iphone.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Flutter 3.38.5
+        run: |
+          git clone --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = f6ff1529fd6d8af5f706051d9251ac9231c83407
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" precache --ios
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Fetch and verify speaker model
+        run: |
+          if python3 tool/fetch_model.py; then
+            echo "VARIANT=voice" >> "$GITHUB_ENV"
+          else
+            test ! -e assets/voice/avg_model.onnx
+            echo "::warning::No verified speaker model. Building biometric-only preview."
+            echo "VARIANT=no-voice" >> "$GITHUB_ENV"
+          fi
+      - name: Compile for iPhone
+        run: flutter build ios --release --no-codesign --no-pub
+      - name: Check bundle and package for signing on Windows
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          test -x "$app/Runner"
+          lipo "$app/Runner" -verify_arch arm64
+          plutil -lint "$app/Info.plist"
+          model="$app/Frameworks/App.framework/flutter_assets/assets/voice/avg_model.onnx"
+          if [ "$VARIANT" = voice ]; then
+            cmp assets/voice/avg_model.onnx "$model"
+          else
+            test ! -e "$model"
+          fi
+          mkdir Payload
+          mv "$app" Payload/
+          zip -qry "Nex-$VARIANT-unsigned.ipa" Payload
+          unzip -tq "Nex-$VARIANT-unsigned.ipa"
+          shasum -a 256 "Nex-$VARIANT-unsigned.ipa" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Nex-${{ env.VARIANT }}-unsigned
+          path: Nex-*-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
