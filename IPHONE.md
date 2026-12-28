@@ -17,6 +17,6 @@ device testing. No App Store upload is needed.
    reopen without a debugger, run `flutter run --release -d DEVICE_ID` after
    signing. Find your device ID with `flutter devices`.
 
-Try canceling Face ID, retrying it, and switching between Call and
-Chat. Drafts and file selections stay local.
+Try canceling Face ID, retrying it, and opening Call from
+Chat. Try dark mode in the sidebar. Drafts and file selections stay local.
 Calls, AI replies and file transfers need the companion backend.

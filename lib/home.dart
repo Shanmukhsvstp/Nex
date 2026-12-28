@@ -14,112 +14,67 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int selected = 0;
+  bool calling = false;
+
   @override
   void didUpdateWidget(Home oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.call?.phase == Phase.checking ||
-        widget.call?.phase == Phase.paused) {
-      selected = 0;
-    }
+    if (widget.call?.phase == Phase.paused) calling = false;
   }
+
+  void openCall() {
+    FocusScope.of(context).unfocus();
+    setState(() => calling = true);
+  }
+
+  void back() => setState(() => calling = false);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     final call = widget.call;
-    final focus =
-        call != null &&
-        (call.calibrating ||
-            call.phase == Phase.checking ||
-            call.phase == Phase.paused);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Nex',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.4,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (call != null && !focus)
-                        IconButton(
-                          tooltip: 'Settings',
-                          onPressed: () => showSettings(context, call),
-                          icon: const Icon(Icons.settings_outlined),
-                        ),
-                      IconButton(
-                        tooltip: dark ? 'Use light mode' : 'Use dark mode',
-                        onPressed: () => widget.switchTheme(dark),
-                        icon: Icon(
-                          dark
-                              ? Icons.light_mode_outlined
-                              : Icons.dark_mode_outlined,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!focus)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: SegmentedButton<int>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(
-                          value: 0,
-                          icon: Icon(Icons.graphic_eq_rounded),
-                          label: Text('Call'),
-                        ),
-                        ButtonSegment(
-                          value: 1,
-                          icon: Icon(Icons.chat_bubble_outline_rounded),
-                          label: Text('Chat'),
-                        ),
-                      ],
-                      selected: {selected},
-                      onSelectionChanged: (v) {
-                        FocusScope.of(context).unfocus();
-                        if (v.first == 1 &&
-                            (call?.phase == Phase.listening ||
-                                call?.phase == Phase.preparing)) {
-                          call!.cancel();
-                        }
-                        setState(() => selected = v.first);
-                      },
-                    ),
-                  ),
-                Expanded(
-                  child: focus
-                      ? Center(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(22),
-                            child: CallPanel(call: call),
-                          ),
-                        )
-                      : IndexedStack(
-                          index: selected,
-                          children: [
-                            _Voice(call: call),
-                            const Chat(),
-                          ],
-                        ),
-                ),
-              ],
+    if (call?.phase == Phase.paused) return const Scaffold();
+    final setup =
+        call != null && (call.calibrating || call.phase == Phase.checking);
+    return PopScope(
+      canPop: !calling || setup,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && calling) back();
+      },
+      child: Stack(
+        children: [
+          Offstage(
+            offstage: calling || setup,
+            child: Chat(
+              call: call,
+              onCall: openCall,
+              switchTheme: widget.switchTheme,
             ),
           ),
-        ),
+          if (setup)
+            Scaffold(
+              body: SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(22),
+                    child: CallPanel(call: call),
+                  ),
+                ),
+              ),
+            )
+          else if (calling)
+            Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  tooltip: 'Back to chat',
+                  onPressed: back,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                title: const Text('Nex'),
+                centerTitle: true,
+              ),
+              body: SafeArea(child: _Voice(call: call)),
+            ),
+        ],
       ),
     );
   }

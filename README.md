@@ -4,7 +4,9 @@
 
 Nex is a Flutter client for voice calls and chat. Try the microphone level meter,
 mute and end controls in Call. Compose a local draft and select or remove
-attachments in Chat. Switching tabs keeps the draft in memory. Audio streaming,
+attachments in Chat. Open Call in the top right, or use the sidebar for dark mode,
+voice settings and session drafts. Drafts are held in memory and cleared on
+mobile backgrounding or reload. Audio streaming,
 AI replies, sending and uploads are pending the companion API. No account,
 server or API key is required for the current preview.
 
@@ -51,7 +53,7 @@ Android (API 24+) and iOS prompt for device biometrics at launch and after
 backgrounding. A failed or canceled prompt leaves Nex open as Unverified.
 The OS selects an available enrolled biometric. Any person enrolled in the
 device's biometrics can pass this check, including for replacing the voice
-profile. Desktop and web open directly in Call.
+profile. Chat opens by default after the identity check.
 
 ### Bundle the model before building
 

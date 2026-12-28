@@ -1,19 +1,36 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import 'orb.dart';
+import 'voice/call.dart';
+import 'voice/panel.dart';
+
 class Chat extends StatefulWidget {
-  const Chat({super.key});
+  const Chat({
+    super.key,
+    required this.call,
+    required this.onCall,
+    required this.switchTheme,
+  });
+  final Call? call;
+  final VoidCallback onCall;
+  final ValueChanged<bool> switchTheme;
   @override
   State<Chat> createState() => _ChatState();
 }
 
+typedef _Draft = ({String text, List<XFile> files});
+
 class _ChatState extends State<Chat> {
   final draft = TextEditingController();
+  final focus = FocusNode();
   final files = <XFile>[];
+  final saved = <_Draft>[];
 
   @override
   void dispose() {
     draft.dispose();
+    focus.dispose();
     super.dispose();
   }
 
@@ -30,37 +47,321 @@ class _ChatState extends State<Chat> {
     }
   }
 
+  void insert(String text) {
+    final prefix = draft.text.isEmpty ? '' : '\n';
+    draft.text += prefix + text;
+    draft.selection = TextSelection.collapsed(offset: draft.text.length);
+    focus.requestFocus();
+  }
+
+  void swapDraft([_Draft? next]) {
+    focus.unfocus();
+    setState(() {
+      if (next != null) saved.remove(next);
+      if (draft.text.trim().isNotEmpty || files.isNotEmpty) {
+        saved.insert(0, (text: draft.text, files: List.of(files)));
+      }
+      draft.text = next?.text ?? '';
+      files
+        ..clear()
+        ..addAll(next?.files ?? []);
+    });
+  }
+
+  Widget drawer(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Drawer(
+      child: SafeArea(
+        child: Builder(
+          builder: (inside) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 12, 20),
+                child: Row(
+                  children: [
+                    const VoiceOrb(size: 42),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Nex',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Close menu',
+                      onPressed: () => Navigator.pop(inside),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: FilledButton.icon(
+                  onPressed: () {
+                    swapDraft();
+                    Navigator.pop(inside);
+                  },
+                  icon: const Icon(Icons.edit_square),
+                  label: const Text('New chat'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 32, 20, 8),
+                child: Text(
+                  'SESSION DRAFTS',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 1.6,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: saved.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 10,
+                        ),
+                        child: Text('Saved drafts stay here for this session.'),
+                      )
+                    : ListView(
+                        children: [
+                          for (final item in saved)
+                            ListTile(
+                              leading: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 18,
+                              ),
+                              title: Text(
+                                item.text.trim().isEmpty
+                                    ? item.files.first.name
+                                    : item.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () {
+                                swapDraft(item);
+                                Navigator.pop(inside);
+                              },
+                              trailing: IconButton(
+                                tooltip: 'Delete draft',
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                onPressed: () =>
+                                    setState(() => saved.remove(item)),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              const Divider(),
+              if (widget.call case final call?)
+                ListTile(
+                  leading: const Icon(Icons.fingerprint),
+                  title: const Text('Voice & identity'),
+                  onTap: () {
+                    Navigator.pop(inside);
+                    showSettings(context, call);
+                  },
+                ),
+              SwitchListTile(
+                secondary: const Icon(Icons.dark_mode_outlined),
+                title: const Text('Dark mode'),
+                value: dark,
+                onChanged: (_) => widget.switchTheme(dark),
+              ),
+              const SizedBox(height: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-      child: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
+    final dark = theme.brightness == Brightness.dark;
+    final call = widget.call;
+    return Scaffold(
+      drawer: drawer(context),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: Builder(
+          builder: (ctx) => IconButton(
+            tooltip: 'Menu',
+            icon: const Icon(Icons.menu_rounded),
+            onPressed: () {
+              focus.unfocus();
+              Scaffold.of(ctx).openDrawer();
+            },
+          ),
+        ),
+        title: Text(
+          'Nex',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1,
+          ),
+        ),
+        actions: [
+          if (call != null)
+            TextButton.icon(
+              onPressed: () => showSettings(context, call),
+              icon: Icon(
+                call.verified ? Icons.verified_rounded : Icons.shield_outlined,
+                size: 16,
+              ),
+              label: Text(call.verified ? 'Verified' : 'Unverified'),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 16, left: 4),
+            child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(44, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 15),
+              ),
+              onPressed: widget.onCall,
+              icon: const Icon(Icons.phone_in_talk_outlined, size: 18),
+              label: const Text('Call'),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -.62),
+              radius: .91,
+              colors: [Color(dark ? 0xff232045 : 0xffe7e2ff), colors.surface],
+            ),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
                 child: Column(
                   children: [
-                    CircleAvatar(
-                      radius: 34,
-                      backgroundColor: colors.secondaryContainer,
-                      child: const Icon(Icons.forum_outlined, size: 30),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Chat with Nex',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -.8,
+                    if (call != null && !call.verified) _Retry(call),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: _Starters(insert: insert),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    if (files.isNotEmpty)
+                      SizedBox(
+                        height: 52,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: files.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) => InputChip(
+                            avatar: const Icon(
+                              Icons.insert_drive_file_outlined,
+                              size: 18,
+                            ),
+                            label: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: Text(
+                                files[i].name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            onDeleted: () => setState(() => files.removeAt(i)),
+                          ),
+                        ),
+                      ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                      decoration: BoxDecoration(
+                        color: dark ? const Color(0xff1c1c2c) : Colors.white,
+                        borderRadius: BorderRadius.circular(26),
+                        border: Border.all(
+                          color: colors.primary.withValues(alpha: .35),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.primary.withValues(alpha: .08),
+                            blurRadius: 25,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: draft,
+                            focusNode: focus,
+                            minLines: 1,
+                            maxLines: MediaQuery.sizeOf(context).height < 500
+                                ? 1
+                                : 3,
+                            decoration: const InputDecoration(
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 14,
+                              ),
+                              border: InputBorder.none,
+                              hintText: 'Message Nex…',
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              IconButton.filledTonal(
+                                tooltip: 'Attach files',
+                                onPressed: attach,
+                                icon: const Icon(Icons.add_rounded),
+                              ),
+                              const Spacer(),
+                              ValueListenableBuilder(
+                                valueListenable: draft,
+                                builder: (_, value, _) => TextButton.icon(
+                                  icon: const Icon(
+                                    Icons.bookmark_border_rounded,
+                                    size: 18,
+                                  ),
+                                  onPressed:
+                                      value.text.trim().isEmpty && files.isEmpty
+                                      ? null
+                                      : () {
+                                          swapDraft();
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Draft saved in the sidebar for this session.',
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                  label: const Text('Save draft'),
+                                ),
+                              ),
+                              const IconButton.filled(
+                                tooltip: 'Sending unavailable offline',
+                                onPressed: null,
+                                icon: Icon(Icons.arrow_upward_rounded),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
-                      'Draft a message or attach files.\nSending is offline until Nex connects.',
+                      'Offline  ·  Messages and files stay on this device',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
                     ),
@@ -69,62 +370,168 @@ class _ChatState extends State<Chat> {
               ),
             ),
           ),
-          if (files.isNotEmpty)
-            SizedBox(
-              height: 52,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: files.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => InputChip(
-                  avatar: const Icon(
-                    Icons.insert_drive_file_outlined,
-                    size: 18,
-                  ),
-                  label: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(files[i].name, overflow: TextOverflow.ellipsis),
-                  ),
-                  onDeleted: () => setState(() => files.removeAt(i)),
-                ),
-              ),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Attach files',
-                    icon: const Icon(Icons.add_rounded),
-                    onPressed: attach,
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: draft,
-                      minLines: 1,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        hintText: 'Message Nex',
+        ),
+      ),
+    );
+  }
+}
+
+class _Retry extends StatelessWidget {
+  const _Retry(this.call);
+  final Call call;
+  @override
+  Widget build(BuildContext context) {
+    final listening =
+        call.phase == Phase.preparing || call.phase == Phase.listening;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      children: [
+        TextButton(
+          onPressed: call.check,
+          child: Text(
+            Theme.of(context).platform == TargetPlatform.iOS
+                ? 'Retry Face ID or Touch ID'
+                : 'Retry biometrics',
+          ),
+        ),
+        if (call.enrolled)
+          TextButton(
+            onPressed: listening ? call.cancel : call.listen,
+            child: Text(listening ? 'Stop listening' : 'Check my voice'),
+          ),
+        if (call.message case final message?) Text(message),
+      ],
+    );
+  }
+}
+
+class _Starters extends StatelessWidget {
+  const _Starters({required this.insert});
+  final ValueChanged<String> insert;
+  static const items = [
+    (
+      Icons.lightbulb_outline_rounded,
+      'Brainstorm',
+      'Help me brainstorm ideas for ',
+      0xffb6a1ff,
+    ),
+    (
+      Icons.edit_note_rounded,
+      'Write a draft',
+      'Help me write a draft about ',
+      0xff7bdeca,
+    ),
+    (
+      Icons.calendar_month_outlined,
+      'Plan my day',
+      'Plan my day around these tasks: ',
+      0xffffb78e,
+    ),
+    (
+      Icons.subject_rounded,
+      'Summarize',
+      'Summarize the key points of ',
+      0xff91bdff,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        VoiceOrb(
+          size: (MediaQuery.sizeOf(context).height * .18).clamp(90, 164),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'What’s on your mind?',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1.2,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Start with a suggestion or write your own.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 30),
+        LayoutBuilder(
+          builder: (_, box) {
+            final wide = box.maxWidth >= 600;
+            final columns = wide
+                ? 4
+                : box.maxWidth < 270
+                ? 1
+                : 2;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final (icon, label, prompt, tint) in items)
+                  SizedBox(
+                    width: (box.maxWidth - 12 * (columns - 1)) / columns,
+                    child: Material(
+                      color: Color.alphaBlend(
+                        Color(tint).withValues(alpha: .09),
+                        colors.surface,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color: Color(tint).withValues(alpha: .23),
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => insert(prompt),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Icon(
+                                    icon,
+                                    color: theme.brightness == Brightness.dark
+                                        ? Color(tint)
+                                        : Color.lerp(
+                                            Color(tint),
+                                            Colors.black,
+                                            .48,
+                                          ),
+                                  ),
+                                  Icon(
+                                    Icons.north_east_rounded,
+                                    size: 16,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Text(label, style: theme.textTheme.titleSmall),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const IconButton.filled(
-                    tooltip: 'Send unavailable while offline',
-                    onPressed: null,
-                    icon: Icon(Icons.arrow_upward_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 18),
+      ],
     );
   }
 }

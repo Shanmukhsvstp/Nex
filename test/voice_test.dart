@@ -185,7 +185,7 @@ void main() {
     expect(fake.seconds, List.filled(6, 6));
     expect(fake.saves, 1);
     expect(find.text('Verified'), findsOneWidget);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.text('Verified'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Recalibrate voice'));
     await tester.pumpAndSettle();
