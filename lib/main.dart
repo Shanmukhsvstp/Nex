@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'voice/call.dart';
 import 'voice/device.dart';
 import 'voice/stub.dart' if (dart.library.io) 'voice/mobile.dart';
-import 'voice/panel.dart';
+import 'home.dart';
 
 void main() => runApp(const NexApp());
 
@@ -49,12 +49,24 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
 
   ThemeMode _mode = ThemeMode.system;
 
-  ThemeData _theme(Brightness brightness) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xff6144eb),
-      brightness: brightness,
-    ),
-  );
+  ThemeData _theme(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final colors =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xff755bea),
+          brightness: brightness,
+        ).copyWith(
+          primary: Color(dark ? 0xffc6b8ff : 0xff6143cc),
+          surface: Color(dark ? 0xff0d0e18 : 0xfff7f6fd),
+        );
+    return ThemeData(
+      colorScheme: colors,
+      scaffoldBackgroundColor: colors.surface,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -63,75 +75,10 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
     themeMode: _mode,
-    home: Builder(
-      builder: (context) {
-        final theme = Theme.of(context);
-        final dark = theme.brightness == Brightness.dark;
-        return Scaffold(
-          appBar: AppBar(
-            actions: [
-              if (call case final active?
-                  when !active.calibrating &&
-                      active.phase != Phase.checking &&
-                      active.phase != Phase.paused)
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () => showSettings(context, active),
-                  icon: const Icon(Icons.settings_outlined),
-                ),
-              IconButton(
-                tooltip: dark ? 'Use light mode' : 'Use dark mode',
-                icon: Icon(
-                  dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                ),
-                onPressed: () => setState(() {
-                  _mode = dark ? ThemeMode.light : ThemeMode.dark;
-                }),
-              ),
-              const SizedBox(width: 12),
-            ],
-          ),
-          body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xff907aff), Color(0xff4927c8)],
-                        ),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Icon(
-                          Icons.polyline_rounded,
-                          size: 56,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Nex',
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -2,
-                      ),
-                    ),
-                    if (call case final active?) CallPanel(call: active),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    home: Home(
+      call: call,
+      switchTheme: (dark) =>
+          setState(() => _mode = dark ? ThemeMode.light : ThemeMode.dark),
     ),
   );
 }

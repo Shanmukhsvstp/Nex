@@ -3,9 +3,9 @@
     "short_name": "Nex",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Nex cross-platform app.",
+    "background_color": "#6143cc",
+    "theme_color": "#6143cc",
+    "description": "Nex — Neural Evolutionary eXponential Intelligence",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

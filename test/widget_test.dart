@@ -13,4 +13,25 @@ void main() {
       expect(Theme.of(tester.element(title)).brightness, brightness);
     }
   });
+
+  testWidgets('phone layout keeps a local draft between Call and Chat', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const NexApp());
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Attach files'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Draft only');
+    await tester.tap(find.text('Call'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test microphone'), findsOneWidget);
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft only'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

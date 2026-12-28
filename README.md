@@ -1,7 +1,24 @@
 # Nex
 
-A Flutter app for Android, iOS, Windows, macOS and web. The home screen follows
-the system theme until you switch it using the sun or moon button.
+**Neural Evolutionary eXponential Intelligence**
+
+Nex is a Flutter client for voice calls and chat. Try the microphone level meter,
+mute and end controls in Call. Compose a local draft and select or remove
+attachments in Chat. Switching tabs keeps the draft in memory. Audio streaming,
+AI replies, sending and uploads are pending the companion API. No account,
+server or API key is required for the current preview.
+
+See [iPhone setup](IPHONE.md) for signing and running on a physical device.
+For a local browser preview with Flutter installed, use the following commands.
+
+```sh
+flutter pub get --enforce-lockfile
+flutter build web --no-web-resources-cdn --pwa-strategy=none
+python3 -m http.server 3000 --bind 127.0.0.1 --directory build/web
+```
+
+Visit `http://localhost:3000`. Remote browsers require HTTPS for microphone
+access. Device authentication and offline speaker matching are mobile only.
 
 ## Development
 
@@ -34,7 +51,7 @@ Android (API 24+) and iOS prompt for device biometrics at launch and after
 backgrounding. A failed or canceled prompt leaves Nex open as Unverified.
 The OS selects an available enrolled biometric. Any person enrolled in the
 device's biometrics can pass this check, including for replacing the voice
-profile. Desktop and web keep the original home screen.
+profile. Desktop and web open directly in Call.
 
 ### Bundle the model before building
 

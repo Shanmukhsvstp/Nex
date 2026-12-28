@@ -40,6 +40,7 @@ dependencies:
   fftea: ^1.5.0+1
   crypto: ^3.0.8
   onnxruntime_v2: ^1.23.2+2
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -62,8 +63,17 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
   assets:
     - assets/voice/
+    - assets/fonts/Roboto_LICENSE.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:
