@@ -1,7 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
-import 'orb.dart';
+import 'brand.dart';
 import 'voice/call.dart';
 import 'voice/panel.dart';
 
@@ -81,7 +81,7 @@ class _ChatState extends State<Chat> {
                 padding: const EdgeInsets.fromLTRB(22, 20, 12, 20),
                 child: Row(
                   children: [
-                    const VoiceOrb(size: 42),
+                    const NexMark(size: 42),
                     const SizedBox(width: 10),
                     Text(
                       'Nex',
@@ -442,9 +442,7 @@ class _Starters extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        VoiceOrb(
-          size: (MediaQuery.sizeOf(context).height * .18).clamp(90, 164),
-        ),
+        NexMark(size: (MediaQuery.sizeOf(context).height * .18).clamp(90, 164)),
         const SizedBox(height: 8),
         Text(
           'What’s on your mind?',

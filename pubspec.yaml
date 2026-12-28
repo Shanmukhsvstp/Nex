@@ -72,6 +72,7 @@ flutter:
         - asset: assets/fonts/Roboto-Bold.ttf
           weight: 700
   assets:
+    - assets/brand/nex.png
     - assets/voice/
     - assets/fonts/Roboto_LICENSE.txt
 
