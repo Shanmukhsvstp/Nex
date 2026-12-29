@@ -34,7 +34,14 @@ jobs:
             echo "VARIANT=no-voice" >> "$GITHUB_ENV"
           fi
       - name: Compile for iPhone
-        run: flutter build ios --release --no-codesign --no-pub
+        run: |
+          set -o pipefail
+          if ! flutter build ios --release --no-codesign --no-pub 2>&1 | tee "$RUNNER_TEMP/ios.log"; then
+            grep -Ei 'error:|\[!\]|Could not|incompatible|requires a higher|not found|exception|undefined symbol|reason:|failed to' "$RUNNER_TEMP/ios.log" | tail -18 | while read -r message; do
+              echo "::error::${message:0:400}"
+            done
+            exit 1
+          fi
       - name: Check bundle and package for signing on Windows
         run: |
           app=build/ios/iphoneos/Runner.app

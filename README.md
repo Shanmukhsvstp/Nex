@@ -10,7 +10,7 @@ mobile backgrounding or reload. Audio streaming,
 AI replies, sending and uploads are pending the companion API. No account,
 server or API key is required for the current preview.
 
-See [iPhone setup](IPHONE.md) for signing and running on a physical device.
+See [iPhone setup](IPHONE.md) for Windows installation or an Xcode build.
 For a local browser preview with Flutter installed, use the following commands.
 
 ```sh
