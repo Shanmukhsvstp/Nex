@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/iphone.yml']
+    paths: ['.github/workflows/iphone.yml', 'ios/Runtime/ios/onnxruntime_v2.podspec']
 
 permissions:
   contents: read
