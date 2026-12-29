@@ -71,6 +71,19 @@ class InstallerFake extends Fake implements VoiceInstaller {
 }
 
 void main() {
+  test('returning during hands free never opens a second microphone', () async {
+    final fake = Fake()
+      ..ok = false
+      ..profile = vector(1);
+    final call = Call(fake);
+    await call.check(inCall: true);
+    expect(fake.prompts, 1);
+    expect(call.phase, Phase.call);
+    expect(call.verified, isFalse);
+    expect(fake.seconds, isEmpty);
+    call.dispose();
+  });
+
   testWidgets('only the file picker pause preserves verification and draft', (
     tester,
   ) async {
@@ -113,6 +126,8 @@ void main() {
     lifecycle(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(fake.prompts, 2);
+    expect(find.text('Read this'), findsOneWidget);
+    expect(find.text('notes.txt'), findsOneWidget);
     call.dispose();
   });
 
