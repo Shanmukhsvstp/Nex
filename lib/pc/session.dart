@@ -43,6 +43,7 @@ class PcSession extends ChangeNotifier {
   String status = 'Offline';
   bool ready = false, sending = false, replying = false;
   String? micMode;
+  bool get handsFreeActive => micMode == 'live' && _stream != null;
   final voiceLevel = ValueNotifier<double>(0);
   Timer? _decay;
 
@@ -410,6 +411,7 @@ class PcSession extends ChangeNotifier {
         onError: (_) => stopMic(),
         onDone: stopMic,
       );
+      _update();
     } catch (_) {
       if (id == _capture) {
         status = 'Microphone unavailable';

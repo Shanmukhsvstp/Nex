@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'chat.dart';
 import 'pc/session.dart';
+import 'pc/background.dart';
 import 'pc/widgets.dart';
 import 'microphone.dart';
 import 'voice_mark.dart';
@@ -25,6 +26,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool calling = false;
   final pc = PcSession();
+  late final background = CompanionBackground(pc);
   bool picking = false;
   bool pickerPause = false;
 
@@ -42,6 +44,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    background.dispose();
     pc.dispose();
     super.dispose();
   }
@@ -61,25 +64,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return;
       }
       widget.call?.pause();
-      pc.disconnect();
+      if (!background.supported) pc.disconnect();
     }
     if (state == AppLifecycleState.resumed &&
         widget.call?.phase == Phase.paused) {
-      widget.call!.check();
+      widget.call!.check(inCall: pc.handsFreeActive);
     }
-    if (state == AppLifecycleState.hidden) pc.stopMic();
+    if (state == AppLifecycleState.hidden && !background.streaming) {
+      pc.stopMic();
+    }
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    background.attach();
   }
 
   @override
   void didUpdateWidget(Home oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.call?.phase == Phase.paused) calling = false;
+    if (widget.call?.phase == Phase.paused && !background.supported) {
+      calling = false;
+    }
   }
 
   void openCall() {
@@ -95,7 +103,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final call = widget.call;
-    if (call?.phase == Phase.paused) return const Scaffold();
+    final paused = call?.phase == Phase.paused;
+    if (paused && !background.supported) return const Scaffold();
     final setup =
         call != null && (call.calibrating || call.phase == Phase.checking);
     return ListenableBuilder(
@@ -108,7 +117,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         child: Stack(
           children: [
             Offstage(
-              offstage: calling || setup,
+              offstage: calling || setup || paused,
               child: Chat(
                 pickFiles: pickAttachments,
                 pc: pc,
@@ -117,7 +126,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 switchTheme: widget.switchTheme,
               ),
             ),
-            if (setup)
+            if (paused)
+              const Scaffold()
+            else if (setup)
               Scaffold(
                 body: SafeArea(
                   child: Center(

@@ -78,7 +78,7 @@ class Call extends ChangeNotifier {
     return id;
   }
 
-  Future<void> check({bool setup = false}) async {
+  Future<void> check({bool setup = false, bool inCall = false}) async {
     final id = await _interrupt();
     if (id != _epoch) return;
     _show(Phase.checking);
@@ -94,7 +94,10 @@ class Call extends ChangeNotifier {
       if (id == _epoch) _show(Phase.call, 'Could not read your saved voice.');
       return;
     }
-    if (ok && (setup || !enrolled)) {
+    if (inCall) {
+      // Never open a second recorder or interrupt a live PC call on resume.
+      _show(Phase.call);
+    } else if (ok && (setup || !enrolled)) {
       _samples.clear();
       _show(Phase.setup);
     } else if (!ok && enrolled) {

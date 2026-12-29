@@ -5,8 +5,7 @@
 Nex is a Flutter client for voice calls and chat. Try the microphone level meter,
 mute and end controls in Call. Compose a local draft and select or remove
 attachments in Chat. Open Call in the top right, or use the sidebar for dark mode,
-voice settings and session drafts. Drafts are held in memory and cleared on
-mobile backgrounding or reload.
+voice settings and session drafts. Drafts are held in memory and cleared on reload.
 
 ## Connect your Windows PC
 
@@ -29,8 +28,14 @@ plain HTTP and WebSocket inside that network. Do not forward port 8765.
    the local verification badge. The server must enforce its own permissions.
 
 Only one phone should connect at a time. Connection loss triggers a delayed
-retry without restarting your microphone. Disconnecting or backgrounding
-the mobile app clears the token and local transcript. Clearing local chat
+retry without restarting your microphone. Disconnecting clears the token and local transcript.
+On Android, switching apps keeps your PC session, drafts and uploads active.
+Allow notifications for the Mute and Disconnect controls. Hands free continues
+streaming when you switch apps. Hold to talk, microphone tests and voice
+enrollment stop when hidden. Android may end the session under battery or memory
+pressure. Removing Nex from recents stops the service. Returning normally
+prompts for biometrics. Using the attachment picker preserves verification.
+On iOS, backgrounding still disconnects the PC. Clearing local chat
 does not clear the server's memory. The web client requires a compatible CORS
 policy and a browser context that permits local HTTP and WebSocket access.
 Use the native app if your browser blocks this. No PC is needed to preview

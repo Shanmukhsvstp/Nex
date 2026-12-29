@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -183,6 +184,17 @@ class AudioControls extends StatelessWidget {
     return Column(
       children: [
         Text(pc.micMode == null ? 'Microphone off' : 'Streaming to your PC'),
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              live
+                  ? 'Mic stays on when you switch apps. Tap Mute to stop.'
+                  : 'Hands free keeps the mic on when you switch apps.',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
