@@ -8,6 +8,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:record/record.dart';
 
 import 'device.dart';
+import 'download.dart';
 import 'engine.dart';
 import 'features.dart';
 import 'speaker.dart';
@@ -15,7 +16,12 @@ import 'speaker.dart';
 VoiceDevice? createDevice() =>
     Platform.isAndroid || Platform.isIOS ? MobileDevice() : null;
 
-class MobileDevice implements VoiceDevice {
+class MobileDevice implements VoiceDevice, VoiceInstaller {
+  @override
+  Future<void> install(void Function(String) report) async {
+    if (Platform.isAndroid) await installModel(await modelFile(), report);
+  }
+
   static const _key = 'nex.voxblink2.v1';
   static const _storage = FlutterSecureStorage(
     iOptions: IOSOptions(
@@ -53,11 +59,6 @@ class MobileDevice implements VoiceDevice {
 
   @override
   Future<void> prepare() async {
-    try {
-      await _engine.prepare();
-    } catch (_) {
-      throw const VoiceError('Voice model unavailable in this build.');
-    }
     if (!await _mic.hasPermission()) {
       throw const VoiceError('Allow microphone access in device settings.');
     }
@@ -67,12 +68,21 @@ class MobileDevice implements VoiceDevice {
   Future<Sample?> listen(int seconds, void Function(double) progress) async {
     final bytes = Uint8List(seconds * sampleRate * 2);
     var offset = 0;
-    final stream = await _mic.startStream(
+    final opening = _mic.startStream(
       const RecordConfig(
         encoder: AudioEncoder.pcm16bits,
         sampleRate: sampleRate,
         numChannels: 1,
       ),
+    );
+    final stream = await opening.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () {
+        unawaited(stop().catchError((_) {}));
+        throw const VoiceError(
+          'Microphone did not start. Close other recording apps and retry.',
+        );
+      },
     );
     try {
       await for (final chunk in stream.timeout(const Duration(seconds: 3))) {
@@ -83,7 +93,7 @@ class MobileDevice implements VoiceDevice {
         if (offset == bytes.length) break;
       }
     } finally {
-      await _mic.stop();
+      await _mic.stop().timeout(const Duration(seconds: 4));
     }
     if (offset < bytes.length) {
       throw const VoiceError('Recording interrupted. Try again.');
@@ -92,6 +102,15 @@ class MobileDevice implements VoiceDevice {
     final view = ByteData.sublistView(bytes);
     for (int i = 0; i < pcm.length; i++) {
       pcm[i] = view.getInt16(2 * i, Endian.little) / 32768;
+    }
+    try {
+      await _engine.prepare();
+    } on TimeoutException {
+      throw const VoiceError('Voice model took too long to load. Try again.');
+    } catch (_) {
+      throw const VoiceError(
+        'Could not load the voice model. Check free storage and retry.',
+      );
     }
     return _engine.extract(pcm);
   }

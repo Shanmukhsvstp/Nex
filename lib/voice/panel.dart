@@ -72,7 +72,17 @@ class CallPanel extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            if (call.phase == Phase.saving)
+            if (call.modelStatus case final status?) ...[
+              if (!call.downloadFailed) const LinearProgressIndicator(),
+              const SizedBox(height: 12),
+              Text(status, textAlign: TextAlign.center),
+              if (call.downloadFailed)
+                FilledButton(
+                  onPressed: call.install,
+                  child: const Text('Retry download'),
+                ),
+              TextButton(onPressed: call.cancel, child: const Text('Not now')),
+            ] else if (call.phase == Phase.saving)
               const Text('Saving profile…')
             else ...[
               Text(
@@ -81,16 +91,22 @@ class CallPanel extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               LinearProgressIndicator(
-                value: recording ? call.progress : 0,
+                value: recording && (call.progress == 0 || call.progress == 1)
+                    ? null
+                    : recording
+                    ? call.progress
+                    : 0,
                 borderRadius: BorderRadius.circular(8),
               ),
               const SizedBox(height: 16),
               if (recording)
                 Text(
                   call.progress == 0
-                      ? 'Preparing microphone…'
+                      ? 'Allow microphone access to start…'
                       : call.progress == 1
-                      ? 'Checking speech…'
+                      ? call.take == 1
+                            ? 'Checking speech on device…'
+                            : 'Checking speech…'
                       : 'Speak now · ${(6 * (1 - call.progress)).ceil()}s',
                 )
               else
@@ -121,7 +137,7 @@ class CallPanel extends StatelessWidget {
               if (listening)
                 Text(
                   call.phase == Phase.preparing
-                      ? 'Preparing voice check…'
+                      ? call.modelStatus ?? 'Preparing voice check…'
                       : 'Listening on this device · Speak naturally',
                   textAlign: TextAlign.center,
                 ),

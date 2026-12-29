@@ -1,9 +1,11 @@
 name: Nex Android APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/android.yml']
+    inputs:
+      publish:
+        description: Publish APK as a public GitHub prerelease
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,8 +26,10 @@ jobs:
           "$RUNNER_TEMP/flutter/bin/flutter" precache --android
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
-      - name: Fetch and verify speaker model
-        run: python3 tool/fetch_model.py
+      - name: Check first-launch model source outside the app bundle
+        run: |
+          python3 tool/fetch_model.py
+          mv assets/voice/avg_model.onnx "$RUNNER_TEMP/verified-model.onnx"
       - name: Build universal test APK
         run: |
           if ! flutter build apk --release --no-pub > "$RUNNER_TEMP/build.log" 2>&1; then
@@ -41,7 +45,7 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$tools" verify --verbose Nex.apk
           unzip -tq Nex.apk
-          unzip -p Nex.apk assets/flutter_assets/assets/voice/avg_model.onnx | cmp - assets/voice/avg_model.onnx
+          if unzip -Z1 Nex.apk | grep -E '\.onnx$'; then exit 1; fi
           unzip -Z1 Nex.apk | grep -Fx lib/arm64-v8a/libonnxruntime.so
           sha256sum Nex.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -51,3 +55,22 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  prerelease:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    needs: android
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish verified test APK for direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n Nex-Android
+          sha256sum Nex.apk > Nex.apk.sha256
+          gh release create "android-test-$GITHUB_RUN_ID" Nex.apk Nex.apk.sha256 \
+            --target "$GITHUB_SHA" --prerelease --title "Nex Android test $GITHUB_RUN_NUMBER" \
+            --notes "Android 7+. First launch downloads the 201 MB voice model from Hugging Face. Voice verification works offline afterward. Each build uses a new test key. If Android reports a signature conflict, uninstalling the previous build erases its local data."

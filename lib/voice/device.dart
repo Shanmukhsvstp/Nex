@@ -15,3 +15,7 @@ class VoiceError implements Exception {
   const VoiceError(this.message);
   final String message;
 }
+
+abstract interface class VoiceInstaller {
+  Future<void> install(void Function(String) report);
+}

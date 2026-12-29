@@ -81,7 +81,17 @@ The OS selects an available enrolled biometric. Any person enrolled in the
 device's biometrics can pass this check, including for replacing the voice
 profile. Chat opens by default after the identity check.
 
-### Bundle the model before building
+### Android first launch
+
+The Android test APK downloads the 201 MB model directly from MCplayer on
+Hugging Face when Nex first opens. It checks SHA-256 before promoting the
+temporary download to private app storage. Keep Nex open for the download.
+Retry failed downloads in voice setup. Later launches verify the saved file
+offline. Clearing app data or uninstalling removes the model and local profile.
+For a direct APK, manually run Nex Android APK on main with Publish enabled.
+Each test build has a new signing key.
+
+### Bundle the iOS model before building
 
 Run one of the following commands from the checkout before launching or
 building the app. The first downloads the requested model from Hugging Face.
@@ -95,7 +105,7 @@ python3 tool/fetch_model.py /path/to/avg_model.onnx
 The script verifies SHA-256 before installing the FP32 SimAM-ResNet100 model
 from MCplayer/voxblink2_samresnet100_ft at `assets/voice/avg_model.onnx`.
 The 201 MB asset is ignored by Git. Rebuild after adding it. Check the model
-license before distributing it. The app verifies the bundled model before use
+license before distributing it. The iOS app verifies the bundled model before use
 and never fetches it at runtime. Without the correct asset, only device
 biometrics can verify the user.
 

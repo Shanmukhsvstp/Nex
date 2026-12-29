@@ -30,8 +30,12 @@ class Fake implements VoiceDevice {
     profile = value;
   }
 
+  Completer<void>? permission;
   @override
-  Future<void> prepare() async {}
+  Future<void> prepare() async {
+    await permission?.future;
+  }
+
   @override
   Future<Sample?> listen(int duration, void Function(double) progress) {
     seconds.add(duration);
@@ -165,6 +169,26 @@ void main() {
       call.dispose();
     },
   );
+  testWidgets('stalled permission returns to retry and ignores late approval', (
+    tester,
+  ) async {
+    final fake = Fake()..permission = Completer<void>();
+    await tester.pumpWidget(NexApp(device: fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Record 6 seconds'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 26));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Timed out'), findsOneWidget);
+    fake.permission!.complete();
+    await tester.pump();
+    expect(fake.seconds, isEmpty);
+    fake.captures.add(Future.value(sample(1)));
+    await tester.tap(find.text('Record 6 seconds'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recording 2 of 5'), findsOneWidget);
+    expect(fake.seconds, [6]);
+  });
   testWidgets('first setup and recalibration require biometrics', (
     tester,
   ) async {

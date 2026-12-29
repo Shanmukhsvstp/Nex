@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:io';
 import 'dart:typed_data' show Float32List;
 
 import 'package:crypto/crypto.dart';
@@ -8,30 +9,32 @@ import 'package:flutter/services.dart';
 import 'package:onnxruntime_v2/onnxruntime_v2.dart';
 
 import 'features.dart';
+import 'download.dart';
 import 'speaker.dart';
 
 const modelPath = 'assets/voice/avg_model.onnx';
-const modelHash =
-    '0d92ee34668d8eb24a02df4e7869fd4bde661220a137e045f29e4a0c85eb4004';
 
 /// A single isolate owns all native handles for the life of the call screen.
 class VoiceEngine {
   Future<SendPort>? _worker;
 
   Future<SendPort> _start() async {
-    final assets = await AssetManifest.loadFromAssetBundle(rootBundle);
-    if (!assets.listAssets().contains(modelPath)) {
-      throw StateError('Model missing from bundle');
-    }
+    final path = Platform.isAndroid ? (await modelFile()).path : null;
     final startup = ReceivePort();
     try {
-      await Isolate.spawn(
+      final isolate = await Isolate.spawn(
         _run,
-        (startup.sendPort, RootIsolateToken.instance!),
+        (startup.sendPort, RootIsolateToken.instance!, path),
         onError: startup.sendPort,
         onExit: startup.sendPort,
       );
-      final result = await startup.first;
+      final result = await startup.first.timeout(
+        const Duration(seconds: 60),
+        onTimeout: () {
+          isolate.kill(priority: Isolate.immediate);
+          throw TimeoutException('Model startup timed out');
+        },
+      );
       if (result is! SendPort) throw StateError('Voice model unavailable');
       return result;
     } finally {
@@ -40,7 +43,13 @@ class VoiceEngine {
   }
 
   Future<void> prepare() async {
-    await (_worker ??= _start());
+    final pending = _worker ??= _start();
+    try {
+      await pending;
+    } catch (_) {
+      if (identical(pending, _worker)) _worker = null;
+      rethrow;
+    }
   }
 
   Future<Sample?> extract(Float32List audio) async {
@@ -65,7 +74,8 @@ class VoiceEngine {
   }
 }
 
-Future<OrtSession> _load(OrtSessionOptions options) async {
+Future<OrtSession> _load(OrtSessionOptions options, String? path) async {
+  if (path != null) return OrtSession.fromFile(File(path), options);
   final data = await BackgroundIsolateBinaryMessenger.instance.send(
     'flutter/assets',
     ByteData.sublistView(utf8.encode(modelPath)),
@@ -77,15 +87,15 @@ Future<OrtSession> _load(OrtSessionOptions options) async {
   return OrtSession.fromBuffer(Uint8List.sublistView(data), options);
 }
 
-Future<void> _run((SendPort, RootIsolateToken) init) async {
-  final (parent, token) = init;
+Future<void> _run((SendPort, RootIsolateToken, String?) init) async {
+  final (parent, token, path) = init;
   BackgroundIsolateBinaryMessenger.ensureInitialized(token);
   OrtEnv.instance.init();
   final options = OrtSessionOptions()..setIntraOpNumThreads(2);
   final inbox = ReceivePort();
   OrtSession? session;
   try {
-    session = await _load(options);
+    session = await _load(options, path);
     final bank = FilterBank();
     parent.send(inbox.sendPort);
     await for (final message in inbox) {

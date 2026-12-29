@@ -26,7 +26,9 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     call = Call(device)..addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) call!.check();
+      if (!mounted) return;
+      call!.install();
+      call!.check();
     });
   }
 

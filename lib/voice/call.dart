@@ -18,6 +18,33 @@ enum Phase {
 class Call extends ChangeNotifier {
   Call(this.device);
   final VoiceDevice device;
+  String? modelStatus;
+  bool downloadFailed = false;
+  bool _disposed = false;
+  Future<void>? _installing;
+  Future<void> install() => _installing ??= _download();
+
+  Future<void> _download() async {
+    final installer = device;
+    if (installer is! VoiceInstaller) return;
+    downloadFailed = false;
+    modelStatus = 'Preparing voice model…';
+    notifyListeners();
+    try {
+      await (installer as VoiceInstaller).install((status) {
+        modelStatus = status;
+        if (!_disposed) notifyListeners();
+      });
+      modelStatus = null;
+    } catch (_) {
+      downloadFailed = true;
+      modelStatus =
+          'Voice model unavailable. Check your connection and free storage.';
+      _installing = null;
+    }
+    if (!_disposed) notifyListeners();
+  }
+
   Phase phase = Phase.checking;
   bool verified = false;
   bool _biometric = false;
@@ -42,7 +69,11 @@ class Call extends ChangeNotifier {
   Future<int> _interrupt() async {
     final id = ++_epoch;
     if (phase == Phase.recording || phase == Phase.listening) {
-      await device.stop();
+      try {
+        await device.stop().timeout(const Duration(seconds: 4));
+      } catch (_) {
+        // A stalled recorder must not trap the user on this screen.
+      }
     }
     return id;
   }
@@ -81,8 +112,14 @@ class Call extends ChangeNotifier {
   Future<void> listen() async {
     final id = ++_epoch;
     _show(Phase.preparing);
+    await install();
+    if (id != _epoch) return;
+    if (downloadFailed) {
+      _show(Phase.call, modelStatus);
+      return;
+    }
     try {
-      await device.prepare();
+      await device.prepare().timeout(const Duration(seconds: 25));
       while (id == _epoch) {
         _show(Phase.listening);
         final sample = await device.listen(4, (_) {});
@@ -100,16 +137,19 @@ class Call extends ChangeNotifier {
     }
   }
 
-  String _error(Object e) =>
-      e is VoiceError ? e.message : 'Voice check unavailable. Try again.';
+  String _error(Object e) => e is VoiceError
+      ? e.message
+      : e is TimeoutException
+      ? 'Timed out. Check microphone access and try again.'
+      : 'Voice check unavailable. Try again.';
 
   Future<void> record() async {
-    if (!_biometric || phase != Phase.setup) return;
+    if (!_biometric || phase != Phase.setup || modelStatus != null) return;
     final id = ++_epoch;
     progress = 0;
     _show(Phase.recording);
     try {
-      await device.prepare();
+      await device.prepare().timeout(const Duration(seconds: 25));
       if (id != _epoch) return;
       final sample = await device.listen(6, (value) {
         if (id == _epoch) {
@@ -158,6 +198,7 @@ class Call extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _epoch++;
     unawaited(device.dispose());
     super.dispose();
