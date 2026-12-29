@@ -51,7 +51,38 @@ class Fake implements VoiceDevice {
   Future<void> dispose() async {}
 }
 
+class InstallerFake extends Fake implements VoiceInstaller {
+  final attempts = <Completer<void>>[];
+  @override
+  Future<void> install(void Function(String) report) async {
+    final pending = Completer<void>();
+    attempts.add(pending);
+    report('Downloading voice model');
+    await pending.future;
+  }
+}
+
 void main() {
+  testWidgets(
+    'first open starts model installation and retry unlocks recording',
+    (tester) async {
+      final fake = InstallerFake();
+      await tester.pumpWidget(NexApp(device: fake));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Downloading voice model'), findsOneWidget);
+      expect(find.text('Record 6 seconds'), findsNothing);
+      fake.attempts.single.completeError(StateError('interrupted'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry download'));
+      await tester.pump();
+      expect(fake.attempts.length, 2);
+      fake.attempts.last.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Record 6 seconds'), findsOneWidget);
+      expect(fake.seconds, isEmpty);
+    },
+  );
   test('five unit votes, normalized mean, no invalid profiles', () {
     final mean = centroid([
       vector(10),

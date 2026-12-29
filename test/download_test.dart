@@ -18,11 +18,12 @@ void main() {
         request.response.add(++hits == 1 ? [0] : data);
         request.response.close();
       });
+      final port = server.port;
       final updates = <String>[];
       Future<void> run() => installModel(
         target,
         updates.add,
-        url: 'http://127.0.0.1:${server.port}/model',
+        url: 'http://127.0.0.1:$port/model',
         hash: sha256.convert(data).toString(),
       );
       await expectLater(run(), throwsFormatException);
