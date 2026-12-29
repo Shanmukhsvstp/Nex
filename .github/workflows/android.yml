@@ -1,0 +1,53 @@
+name: Nex Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install Flutter 3.38.5
+        run: |
+          git clone --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = f6ff1529fd6d8af5f706051d9251ac9231c83407
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" precache --android
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Fetch and verify speaker model
+        run: python3 tool/fetch_model.py
+      - name: Build universal test APK
+        run: |
+          if ! flutter build apk --release --no-pub > "$RUNNER_TEMP/build.log" 2>&1; then
+            tail -100 "$RUNNER_TEMP/build.log"
+            grep -Ei 'error|failed|requires|^e:|^>|^\* What' "$RUNNER_TEMP/build.log" | head -25 | while read -r message; do
+              echo "::error::${message:0:450}"
+            done
+            exit 1
+          fi
+          mv build/app/outputs/flutter-apk/app-release.apk Nex.apk
+      - name: Verify signature, model and Android runtime
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose Nex.apk
+          unzip -tq Nex.apk
+          unzip -p Nex.apk assets/flutter_assets/assets/voice/avg_model.onnx | cmp - assets/voice/avg_model.onnx
+          unzip -Z1 Nex.apk | grep -Fx lib/arm64-v8a/libonnxruntime.so
+          sha256sum Nex.apk | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: Nex-Android
+          path: Nex.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
