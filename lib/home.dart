@@ -1,14 +1,21 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'chat.dart';
 import 'pc/session.dart';
 import 'pc/widgets.dart';
 import 'microphone.dart';
-import 'orb.dart';
+import 'voice_mark.dart';
 import 'voice/call.dart';
 import 'voice/panel.dart';
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.call, required this.switchTheme});
+  const Home({
+    super.key,
+    required this.call,
+    required this.switchTheme,
+    this.pickFiles = openFiles,
+  });
+  final Future<List<XFile>> Function() pickFiles;
   final Call? call;
   final ValueChanged<bool> switchTheme;
   @override
@@ -18,6 +25,19 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool calling = false;
   final pc = PcSession();
+  bool picking = false;
+  bool pickerPause = false;
+
+  Future<List<XFile>> pickAttachments() async {
+    if (picking) return [];
+    picking = true;
+    pickerPause = true;
+    try {
+      return await widget.pickFiles();
+    } finally {
+      picking = pickerPause = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -29,7 +49,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      // Android opens the document picker in a separate activity. Exempt
+      // only its first pause, even if it returns before the plugin resolves.
+      if (pickerPause) {
+        pickerPause = false;
+        final call = widget.call;
+        if (call != null &&
+            (call.phase == Phase.listening || call.phase == Phase.preparing)) {
+          call.cancel();
+        }
+        return;
+      }
+      widget.call?.pause();
       pc.disconnect();
+    }
+    if (state == AppLifecycleState.resumed &&
+        widget.call?.phase == Phase.paused) {
+      widget.call!.check();
     }
     if (state == AppLifecycleState.hidden) pc.stopMic();
   }
@@ -74,6 +110,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Offstage(
               offstage: calling || setup,
               child: Chat(
+                pickFiles: pickAttachments,
                 pc: pc,
                 call: call,
                 onCall: openCall,
@@ -128,8 +165,12 @@ class _Voice extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            VoiceOrb(
-              size: (MediaQuery.sizeOf(context).height * .36).clamp(160, 320),
+            ValueListenableBuilder<double>(
+              valueListenable: pc.voiceLevel,
+              builder: (context, level, _) => VoiceMark(
+                level: level,
+                size: (MediaQuery.sizeOf(context).height * .36).clamp(160, 320),
+              ),
             ),
             Text(
               'Voice call',

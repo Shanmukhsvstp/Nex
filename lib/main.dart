@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'brand.dart';
 
 import 'voice/call.dart';
 import 'voice/device.dart';
@@ -15,7 +16,7 @@ class NexApp extends StatefulWidget {
   State<NexApp> createState() => _NexAppState();
 }
 
-class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
+class _NexAppState extends State<NexApp> {
   Call? call;
 
   @override
@@ -23,7 +24,6 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     super.initState();
     final device = widget.device ?? createDevice();
     if (device == null) return;
-    WidgetsBinding.instance.addObserver(this);
     call = Call(device)..addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -35,16 +35,7 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
   void _refresh() => setState(() {});
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) call!.pause();
-    if (state == AppLifecycleState.resumed && call!.phase == Phase.paused) {
-      call!.check();
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     call?.dispose();
     super.dispose();
   }
@@ -55,11 +46,15 @@ class _NexAppState extends State<NexApp> with WidgetsBindingObserver {
     final dark = brightness == Brightness.dark;
     final colors =
         ColorScheme.fromSeed(
-          seedColor: const Color(0xff755bea),
+          seedColor: nexBlue,
           brightness: brightness,
         ).copyWith(
-          primary: Color(dark ? 0xffc6b8ff : 0xff6143cc),
-          surface: Color(dark ? 0xff0d0e18 : 0xfff7f6fd),
+          primary: dark ? nexBlue : const Color(0xff255f95),
+          surface: dark ? nexBlack : const Color(0xfff5f9ff),
+          secondaryContainer: Color(dark ? 0xff20364e : 0xffdcecff),
+          onSecondaryContainer: Color(dark ? 0xffc6e2ff : 0xff16395e),
+          surfaceContainerLow: Color(dark ? 0xff0d111a : 0xffedf5ff),
+          surfaceContainer: Color(dark ? 0xff131d2a : 0xffe6f1ff),
         );
     return ThemeData(
       colorScheme: colors,

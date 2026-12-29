@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+// Source colors from assets/brand/nex.svg.
+const nexBlue = Color(0xff9fc5f1);
+const nexBlack = Color(0xff06050b);
+
 class NexMark extends StatelessWidget {
   const NexMark({super.key, required this.size});
   final double size;

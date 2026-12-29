@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nex/home.dart';
 import 'package:nex/main.dart';
 import 'package:nex/voice/call.dart';
 import 'package:nex/voice/device.dart';
@@ -20,8 +23,13 @@ class Fake implements VoiceDevice {
   int saves = 0, stops = 0;
   final seconds = <int>[];
   final captures = <Future<Sample?>>[];
+  int prompts = 0;
   @override
-  Future<bool> authenticate() async => ok;
+  Future<bool> authenticate() async {
+    prompts++;
+    return ok;
+  }
+
   @override
   Future<Float32List?> read() async => profile;
   @override
@@ -63,6 +71,51 @@ class InstallerFake extends Fake implements VoiceInstaller {
 }
 
 void main() {
+  testWidgets('only the file picker pause preserves verification and draft', (
+    tester,
+  ) async {
+    final fake = Fake()..profile = vector(1);
+    final call = Call(fake);
+    await call.check();
+    final picker = Completer<List<XFile>>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Home(
+          call: call,
+          switchTheme: (_) {},
+          pickFiles: () => picker.future,
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Read this');
+    await tester.tap(find.byTooltip('Attach files'));
+    await tester.pump();
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.paused);
+    await tester.pump();
+    expect(call.verified, isTrue);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.resumed);
+    picker.complete([XFile('/test/notes.txt')]);
+    await tester.pumpAndSettle();
+    expect(fake.prompts, 1);
+    expect(find.text('Read this'), findsOneWidget);
+    expect(find.text('notes.txt'), findsOneWidget);
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.paused);
+    expect(call.verified, isFalse);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(fake.prompts, 2);
+    call.dispose();
+  });
+
   testWidgets(
     'first open starts model installation and retry unlocks recording',
     (tester) async {

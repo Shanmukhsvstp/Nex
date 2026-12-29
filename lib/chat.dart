@@ -11,10 +11,12 @@ class Chat extends StatefulWidget {
   const Chat({
     super.key,
     required this.pc,
+    required this.pickFiles,
     required this.call,
     required this.onCall,
     required this.switchTheme,
   });
+  final Future<List<XFile>> Function() pickFiles;
   final Call? call;
   final PcSession pc;
   final VoidCallback onCall;
@@ -40,7 +42,7 @@ class _ChatState extends State<Chat> {
 
   Future<void> attach() async {
     try {
-      final picked = await openFiles();
+      final picked = await widget.pickFiles();
       if (mounted) setState(() => files.addAll(picked));
     } catch (_) {
       if (mounted) {
@@ -270,7 +272,7 @@ class _ChatState extends State<Chat> {
             gradient: RadialGradient(
               center: const Alignment(0, -.62),
               radius: .91,
-              colors: [Color(dark ? 0xff232045 : 0xffe7e2ff), colors.surface],
+              colors: [Color(dark ? 0xff182f4b : 0xffd8eaff), colors.surface],
             ),
           ),
           child: Center(
@@ -324,7 +326,13 @@ class _ChatState extends State<Chat> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
                       decoration: BoxDecoration(
-                        color: dark ? const Color(0xff1c1c2c) : Colors.white,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: dark
+                              ? const [Color(0xee192739), Color(0xde0c101a)]
+                              : const [Colors.white, Color(0xdde7f2ff)],
+                        ),
                         borderRadius: BorderRadius.circular(26),
                         border: Border.all(
                           color: colors.primary.withValues(alpha: .35),
@@ -468,25 +476,25 @@ class _Starters extends StatelessWidget {
       Icons.lightbulb_outline_rounded,
       'Brainstorm',
       'Help me brainstorm ideas for ',
-      0xffb6a1ff,
+      0xff9fc5f1,
     ),
     (
       Icons.edit_note_rounded,
       'Write a draft',
       'Help me write a draft about ',
-      0xff7bdeca,
+      0xff92d9fa,
     ),
     (
       Icons.calendar_month_outlined,
       'Plan my day',
       'Plan my day around these tasks: ',
-      0xffffb78e,
+      0xffc1dcff,
     ),
     (
       Icons.subject_rounded,
       'Summarize',
       'Summarize the key points of ',
-      0xff91bdff,
+      0xff82b4f1,
     ),
   ];
 
@@ -532,48 +540,62 @@ class _Starters extends StatelessWidget {
                   SizedBox(
                     width: (box.maxWidth - 12 * (columns - 1)) / columns,
                     child: Material(
-                      color: Color.alphaBlend(
-                        Color(tint).withValues(alpha: .09),
-                        colors.surface,
-                      ),
+                      color: Colors.transparent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
                           color: Color(tint).withValues(alpha: .23),
                         ),
                       ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => insert(prompt),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Icon(
-                                    icon,
-                                    color: theme.brightness == Brightness.dark
-                                        ? Color(tint)
-                                        : Color.lerp(
-                                            Color(tint),
-                                            Colors.black,
-                                            .48,
-                                          ),
-                                  ),
-                                  Icon(
-                                    Icons.north_east_rounded,
-                                    size: 16,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ],
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(tint).withValues(
+                                alpha: theme.brightness == Brightness.dark
+                                    ? .16
+                                    : .24,
                               ),
-                              const SizedBox(height: 14),
-                              Text(label, style: theme.textTheme.titleSmall),
+                              colors.surface.withValues(alpha: .35),
                             ],
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => insert(prompt),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Icon(
+                                      icon,
+                                      color: theme.brightness == Brightness.dark
+                                          ? Color(tint)
+                                          : Color.lerp(
+                                              Color(tint),
+                                              Colors.black,
+                                              .48,
+                                            ),
+                                    ),
+                                    Icon(
+                                      Icons.north_east_rounded,
+                                      size: 16,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                Text(label, style: theme.textTheme.titleSmall),
+                              ],
+                            ),
                           ),
                         ),
                       ),

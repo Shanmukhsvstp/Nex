@@ -30,7 +30,8 @@ void main() {
     expect(tester.getCenter(find.text('Call')).dx, greaterThan(280));
     await tester.enterText(find.byType(TextField), 'Draft only');
     await tester.tap(find.text('Call'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Test microphone'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to chat'));
     await tester.pumpAndSettle();

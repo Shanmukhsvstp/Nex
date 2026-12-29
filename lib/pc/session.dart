@@ -43,6 +43,30 @@ class PcSession extends ChangeNotifier {
   String status = 'Offline';
   bool ready = false, sending = false, replying = false;
   String? micMode;
+  final voiceLevel = ValueNotifier<double>(0);
+  Timer? _decay;
+
+  void _meter(Uint8List bytes) {
+    if (_closed) return;
+    final pcm = ByteData.sublistView(bytes);
+    int peak = 0;
+    for (int i = 0; i + 1 < bytes.length; i += 8) {
+      final magnitude = pcm.getInt16(i, Endian.little).abs();
+      if (magnitude > peak) peak = magnitude;
+    }
+    final level = (peak / 12000).clamp(0.0, 1.0);
+    if (level <= voiceLevel.value) return;
+    voiceLevel.value = level;
+    _decay ??= Timer.periodic(const Duration(milliseconds: 50), (timer) {
+      voiceLevel.value *= .74;
+      if (voiceLevel.value < .02) {
+        voiceLevel.value = 0;
+        timer.cancel();
+        _decay = null;
+      }
+    });
+  }
+
   int _epoch = 0, _capture = 0, _audio = 0;
   Timer? _retry, _handshake;
   http.Client? _client;
@@ -181,7 +205,9 @@ class PcSession extends ChangeNotifier {
       _playback = _playback
           .then((_) async {
             if (generation == _audio) {
-              await _speaker.play(Uint8List.fromList(event));
+              final chunk = Uint8List.fromList(event);
+              _meter(chunk);
+              await _speaker.play(chunk);
             }
           })
           .catchError((_) {
@@ -376,7 +402,10 @@ class PcSession extends ChangeNotifier {
       _send({'type': 'mic_start', 'mode': mode});
       _stream = stream.listen(
         (chunk) {
-          if (id == _capture && ready) _socket!.sink.add(chunk);
+          if (id == _capture && ready) {
+            _meter(chunk);
+            _socket!.sink.add(chunk);
+          }
         },
         onError: (_) => stopMic(),
         onDone: stopMic,
@@ -405,6 +434,8 @@ class PcSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _decay?.cancel();
+    voiceLevel.dispose();
     disconnect();
     super.dispose();
   }

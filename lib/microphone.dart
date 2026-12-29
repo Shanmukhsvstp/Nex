@@ -3,7 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
-import 'orb.dart';
+import 'voice_mark.dart';
 
 /// Local preflight only. No file or network connection is opened.
 class MicTest extends StatefulWidget {
@@ -107,7 +107,7 @@ class _MicTestState extends State<MicTest> with WidgetsBindingObserver {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        VoiceOrb(size: 150, level: level),
+        VoiceMark(size: 150, level: level),
         LinearProgressIndicator(
           value: level,
           borderRadius: BorderRadius.circular(6),
