@@ -2,17 +2,21 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'brand.dart';
+import 'pc/session.dart';
+import 'pc/widgets.dart';
 import 'voice/call.dart';
 import 'voice/panel.dart';
 
 class Chat extends StatefulWidget {
   const Chat({
     super.key,
+    required this.pc,
     required this.call,
     required this.onCall,
     required this.switchTheme,
   });
   final Call? call;
+  final PcSession pc;
   final VoidCallback onCall;
   final ValueChanged<bool> switchTheme;
   @override
@@ -44,6 +48,15 @@ class _ChatState extends State<Chat> {
           const SnackBar(content: Text('Could not select files. Try again.')),
         );
       }
+    }
+  }
+
+  Future<void> send() async {
+    final text = draft.text;
+    final attachments = List<XFile>.of(files);
+    if (await widget.pc.send(text, attachments) && mounted) {
+      if (draft.text == text) draft.clear();
+      setState(() => files.removeWhere(attachments.contains));
     }
   }
 
@@ -103,10 +116,13 @@ class _ChatState extends State<Chat> {
                 child: FilledButton.icon(
                   onPressed: () {
                     swapDraft();
+                    widget.pc.clearTranscript();
                     Navigator.pop(inside);
                   },
                   icon: const Icon(Icons.edit_square),
-                  label: const Text('New chat'),
+                  label: Text(
+                    widget.pc.paired ? 'Clear local chat' : 'New chat',
+                  ),
                 ),
               ),
               Padding(
@@ -167,6 +183,19 @@ class _ChatState extends State<Chat> {
                     showSettings(context, call);
                   },
                 ),
+              ListTile(
+                leading: const Icon(Icons.laptop_mac_outlined),
+                title: Text(widget.pc.paired ? 'Disconnect PC' : 'Connect PC'),
+                subtitle: Text(widget.pc.status),
+                onTap: () {
+                  Navigator.pop(inside);
+                  if (widget.pc.paired) {
+                    widget.pc.disconnect();
+                  } else {
+                    pairPc(context, widget.pc);
+                  }
+                },
+              ),
               SwitchListTile(
                 secondary: const Icon(Icons.dark_mode_outlined),
                 title: const Text('Dark mode'),
@@ -187,6 +216,7 @@ class _ChatState extends State<Chat> {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final call = widget.call;
+    final pc = widget.pc;
     return Scaffold(
       drawer: drawer(context),
       appBar: AppBar(
@@ -251,13 +281,23 @@ class _ChatState extends State<Chat> {
                 child: Column(
                   children: [
                     if (call != null && !call.verified) _Retry(call),
-                    Expanded(
-                      child: Center(
-                        child: SingleChildScrollView(
-                          child: _Starters(insert: insert),
+                    if (pc.pending.isNotEmpty) ConfirmAction(pc),
+                    if (pc.lines.isNotEmpty)
+                      Expanded(child: Conversation(pc))
+                    else
+                      Expanded(
+                        child: Center(
+                          child: SingleChildScrollView(
+                            child: _Starters(insert: insert),
+                          ),
                         ),
                       ),
-                    ),
+                    if (pc.replying)
+                      TextButton.icon(
+                        onPressed: pc.interrupt,
+                        icon: const Icon(Icons.stop_circle_outlined),
+                        label: const Text("Interrupt Nex"),
+                      ),
                     if (files.isNotEmpty)
                       SizedBox(
                         height: 52,
@@ -300,6 +340,7 @@ class _ChatState extends State<Chat> {
                         children: [
                           TextField(
                             controller: draft,
+                            readOnly: pc.sending,
                             focusNode: focus,
                             minLines: 1,
                             maxLines: MediaQuery.sizeOf(context).height < 500
@@ -318,7 +359,7 @@ class _ChatState extends State<Chat> {
                             children: [
                               IconButton.filledTonal(
                                 tooltip: 'Attach files',
-                                onPressed: attach,
+                                onPressed: pc.sending ? null : attach,
                                 icon: const Icon(Icons.add_rounded),
                               ),
                               const Spacer(),
@@ -330,7 +371,9 @@ class _ChatState extends State<Chat> {
                                     size: 18,
                                   ),
                                   onPressed:
-                                      value.text.trim().isEmpty && files.isEmpty
+                                      pc.sending ||
+                                          (value.text.trim().isEmpty &&
+                                              files.isEmpty)
                                       ? null
                                       : () {
                                           swapDraft();
@@ -347,10 +390,18 @@ class _ChatState extends State<Chat> {
                                   label: const Text('Save draft'),
                                 ),
                               ),
-                              const IconButton.filled(
-                                tooltip: 'Sending unavailable offline',
-                                onPressed: null,
-                                icon: Icon(Icons.arrow_upward_rounded),
+                              IconButton.filled(
+                                tooltip: pc.ready ? 'Send' : 'Connect PC',
+                                onPressed: pc.sending
+                                    ? null
+                                    : pc.ready
+                                    ? send
+                                    : () => pairPc(context, pc),
+                                icon: Icon(
+                                  pc.ready
+                                      ? Icons.arrow_upward_rounded
+                                      : Icons.link,
+                                ),
                               ),
                             ],
                           ),
@@ -359,7 +410,11 @@ class _ChatState extends State<Chat> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Offline  ·  Messages and files stay on this device',
+                      pc.sending
+                          ? 'Uploading…'
+                          : pc.paired
+                          ? pc.status
+                          : 'Offline  ·  Tap the link button to connect your PC',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,

@@ -6,9 +6,35 @@ Nex is a Flutter client for voice calls and chat. Try the microphone level meter
 mute and end controls in Call. Compose a local draft and select or remove
 attachments in Chat. Open Call in the top right, or use the sidebar for dark mode,
 voice settings and session drafts. Drafts are held in memory and cleared on
-mobile backgrounding or reload. Audio streaming,
-AI replies, sending and uploads are pending the companion API. No account,
-server or API key is required for the current preview.
+mobile backgrounding or reload.
+
+## Connect your Windows PC
+
+Start the Nex server on the PC. Use Tailscale for an encrypted connection,
+or a trusted home LAN. The API sends the token, text, files and audio over
+plain HTTP and WebSocket inside that network. Do not forward port 8765.
+
+1. Open the sidebar and choose **Connect PC**. Enter the PC's Wi-Fi or
+   Tailscale IPv4 address, without a scheme or port. Paste the token from
+   `api_token.txt` or `NEX_API_TOKEN` directly into the app.
+2. Wait for **Connected**. Send a message or attach files up to 25 MiB each.
+   Sending uploads each file before sending its ID with your message.
+   A failed send can leave uploaded files on the PC.
+3. Open **Call**. Complete or stop any local identity check before using
+   **Hands free** or **Hold to talk**. Calls send 16 kHz mono PCM to your PC.
+   Spoken replies play at 44.1 kHz. Use headphones if you hear feedback.
+   **Interrupt Nex** stops playback. Leaving Call stops mic transmission.
+4. Review requests from the PC individually. Unanswered requests expire after
+   30 seconds. The API token authorizes the PC connection independently of
+   the local verification badge. The server must enforce its own permissions.
+
+Only one phone should connect at a time. Connection loss triggers a delayed
+retry without restarting your microphone. Disconnecting or backgrounding
+the mobile app clears the token and local transcript. Clearing local chat
+does not clear the server's memory. The web client requires a compatible CORS
+policy and a browser context that permits local HTTP and WebSocket access.
+Use the native app if your browser blocks this. No PC is needed to preview
+the interface, edit drafts or test microphone input.
 
 See [iPhone setup](IPHONE.md) for Windows installation or an Xcode build.
 For a local browser preview with Flutter installed, use the following commands.
@@ -90,4 +116,4 @@ Speech activity is estimated using frame energy, variation and zero crossings.
 Only the normalized 256-float centroid is persisted in device secure storage.
 There is no transcription, audio file, profile adaptation or replay detection.
 Recordings or synthetic voices could pass. Keep sensitive actions behind
-device authentication. This starter has no remote calling or assistant backend.
+device authentication. The PC server is a separate project.

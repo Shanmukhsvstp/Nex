@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'chat.dart';
+import 'pc/session.dart';
+import 'pc/widgets.dart';
 import 'microphone.dart';
 import 'orb.dart';
 import 'voice/call.dart';
@@ -13,8 +15,30 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool calling = false;
+  final pc = PcSession();
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      pc.disconnect();
+    }
+    if (state == AppLifecycleState.hidden) pc.stopMic();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didUpdateWidget(Home oldWidget) {
@@ -27,7 +51,10 @@ class _HomeState extends State<Home> {
     setState(() => calling = true);
   }
 
-  void back() => setState(() => calling = false);
+  void back() {
+    pc.stopMic();
+    setState(() => calling = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,53 +62,60 @@ class _HomeState extends State<Home> {
     if (call?.phase == Phase.paused) return const Scaffold();
     final setup =
         call != null && (call.calibrating || call.phase == Phase.checking);
-    return PopScope(
-      canPop: !calling || setup,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped && calling) back();
-      },
-      child: Stack(
-        children: [
-          Offstage(
-            offstage: calling || setup,
-            child: Chat(
-              call: call,
-              onCall: openCall,
-              switchTheme: widget.switchTheme,
+    return ListenableBuilder(
+      listenable: pc,
+      builder: (context, _) => PopScope(
+        canPop: !calling || setup,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && calling) back();
+        },
+        child: Stack(
+          children: [
+            Offstage(
+              offstage: calling || setup,
+              child: Chat(
+                pc: pc,
+                call: call,
+                onCall: openCall,
+                switchTheme: widget.switchTheme,
+              ),
             ),
-          ),
-          if (setup)
-            Scaffold(
-              body: SafeArea(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(22),
-                    child: CallPanel(call: call),
+            if (setup)
+              Scaffold(
+                body: SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(22),
+                      child: CallPanel(call: call),
+                    ),
                   ),
                 ),
-              ),
-            )
-          else if (calling)
-            Scaffold(
-              appBar: AppBar(
-                leading: IconButton(
-                  tooltip: 'Back to chat',
-                  onPressed: back,
-                  icon: const Icon(Icons.arrow_back_rounded),
+              )
+            else if (calling)
+              Scaffold(
+                appBar: AppBar(
+                  leading: IconButton(
+                    tooltip: 'Back to chat',
+                    onPressed: back,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  title: const Text('Nex'),
+                  centerTitle: true,
                 ),
-                title: const Text('Nex'),
-                centerTitle: true,
+                body: SafeArea(
+                  child: _Voice(call: call, pc: pc),
+                ),
               ),
-              body: SafeArea(child: _Voice(call: call)),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _Voice extends StatelessWidget {
-  const _Voice({required this.call});
+  const _Voice({required this.call, required this.pc});
+  final PcSession pc;
   final Call? call;
   @override
   Widget build(BuildContext context) {
@@ -112,21 +146,33 @@ class _Voice extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (call case final active?) CallPanel(call: active),
+            if (call case final active? when pc.micMode == null)
+              CallPanel(call: active),
             const SizedBox(height: 28),
-            FilledButton.icon(
-              onPressed: checking
-                  ? null
-                  : () => showDialog<void>(
-                      context: context,
-                      builder: (_) => const MicTest(),
-                    ),
-              icon: const Icon(Icons.mic_none_rounded),
-              label: const Text('Test microphone'),
-            ),
-            const SizedBox(height: 12),
+            if (pc.pending.isNotEmpty) ConfirmAction(pc),
+            if (pc.ready && !checking)
+              AudioControls(pc)
+            else if (!pc.paired) ...[
+              FilledButton.icon(
+                onPressed: () => pairPc(context, pc),
+                icon: const Icon(Icons.computer),
+                label: const Text('Connect PC'),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: checking
+                    ? null
+                    : () => showDialog<void>(
+                        context: context,
+                        builder: (_) => const MicTest(),
+                      ),
+                icon: const Icon(Icons.mic_none_rounded),
+                label: const Text('Test microphone'),
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(
-              'Calling service disconnected',
+              pc.status,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

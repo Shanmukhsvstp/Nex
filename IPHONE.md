@@ -49,5 +49,4 @@ device testing. No App Store upload is needed.
    signing. Find your device ID with `flutter devices`.
 
 Try canceling Face ID, retrying it, and opening Call from
-Chat. Try dark mode in the sidebar. Drafts and file selections stay local.
-Calls, AI replies and file transfers need the companion backend.
+Chat. Try dark mode in the sidebar. Use **Connect PC** in the sidebar for calls, chat and uploads. See [PC setup](README.md#connect-your-windows-pc).

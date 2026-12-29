@@ -2,10 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Connect to your Nex PC for chat, calls and files.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Verify your identity when opening Nex and setting up your voice.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Check your voice on this device during a call or voice setup. Recordings are never saved.</string>
+	<string>Verify your voice on this device or send audio to your paired PC during a voice call.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
